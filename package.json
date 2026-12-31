@@ -1,0 +1,33 @@
+{
+  "name": "@kosrud/async-refresher",
+  "version": "0.1.0",
+  "description": "Reusable primitive for tracking staleness of a cached or derived entity and refreshing it on demand.",
+  "license": "MIT",
+  "files": [
+    "src"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "module": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "check": "bunx oxlint && bun test",
+    "lint": "bunx oxlint --fix",
+    "fmt": "bunx oxfmt",
+    "fix": "bun fmt; bun lint",
+    "start": "bun run src/index.ts",
+    "start:watch": "bun run --watch src/index.ts"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/bun": "latest",
+    "oxfmt": "^0.70.0",
+    "oxlint": "^1.85.0",
+    "oxlint-tsgolint": "^7.0.2003"
+  },
+  "engines": {
+    "bun": ">=1.0.0"
+  }
+}
