@@ -165,10 +165,8 @@ export class AsyncRefresher {
   // ----------------------------------------------------------------------------
 
   #refreshSuccess() {
-    if (this.isFresh) {
-      this.#notifyFreshWaiters();
-      this.#notifyResultWaiters(AsyncRefresherResult.OK);
-    }
+    this.#notifyFreshWaiters();
+    this.#notifyResultWaiters(AsyncRefresherResult.OK);
   }
 
   #refreshError(error: unknown) {
