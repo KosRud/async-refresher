@@ -1,11 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { expect, test } from "bun:test";
 import { FixtureMode } from "../fixtures.modes.ts";
-import type {
-  AbortedOnErrorResult,
-  TwoPassResult,
-  WaiterErrorResult,
-} from "../types.ts";
+import type { AbortedOnErrorResult, TwoPassResult, WaiterErrorResult } from "../types.ts";
 
 const fixtureTimeoutMs = 10_000;
 const suppressedFailureLabel = "boom/refresh";
@@ -31,18 +27,14 @@ async function runFixture<T>(mode: FixtureMode): Promise<T> {
 
   if (code != 0) {
     const cause =
-      proc.signalCode != null
-        ? `killed by ${proc.signalCode}`
-        : `exit code ${code}`;
+      proc.signalCode != null ? `killed by ${proc.signalCode}` : `exit code ${code}`;
     throw new Error(`fixture ${mode} ${cause}: ${stderr}`);
   }
   return JSON.parse(stdout) as T;
 }
 
 test("AsyncRefresher: throwing onError escapes as unhandled rejection and does not wedge", async () => {
-  const { first, second } = await runFixture<TwoPassResult>(
-    FixtureMode.asyncOnError,
-  );
+  const { first, second } = await runFixture<TwoPassResult>(FixtureMode.asyncOnError);
 
   expect(first.calls).toBe(1);
   expect(first.isFresh).toBe(false);
@@ -50,16 +42,11 @@ test("AsyncRefresher: throwing onError escapes as unhandled rejection and does n
 
   expect(second.calls).toBe(2);
   expect(second.isFresh).toBe(false);
-  expect(second.unhandled).toEqual([
-    suppressedFailureLabel,
-    suppressedFailureLabel,
-  ]);
+  expect(second.unhandled).toEqual([suppressedFailureLabel, suppressedFailureLabel]);
 });
 
 test("AsyncRefresher: sync-throwing refresh does not wedge even when onError throws", async () => {
-  const { first, second } = await runFixture<TwoPassResult>(
-    FixtureMode.syncOnError,
-  );
+  const { first, second } = await runFixture<TwoPassResult>(FixtureMode.syncOnError);
 
   expect(first.calls).toBe(1);
   expect(first.isFresh).toBe(false);
@@ -67,16 +54,11 @@ test("AsyncRefresher: sync-throwing refresh does not wedge even when onError thr
 
   expect(second.calls).toBe(2);
   expect(second.isFresh).toBe(false);
-  expect(second.unhandled).toEqual([
-    suppressedFailureLabel,
-    suppressedFailureLabel,
-  ]);
+  expect(second.unhandled).toEqual([suppressedFailureLabel, suppressedFailureLabel]);
 });
 
 test("AsyncRefresher: throwing onError still settles whenFreshOrError() waiters with the refresh error", async () => {
-  const result = await runFixture<WaiterErrorResult>(
-    FixtureMode.whenFreshOrErrorOnError,
-  );
+  const result = await runFixture<WaiterErrorResult>(FixtureMode.whenFreshOrErrorOnError);
 
   expect(result.settledWithRefreshError).toBe(true);
   expect(result.isFresh).toBe(false);

@@ -77,9 +77,7 @@ test("AsyncRefresher: a failed attempt does not poison later whenFreshOrError() 
   let shouldFail = true;
   const refresher = new AsyncRefresher({
     onRefresh: () =>
-      shouldFail
-        ? Promise.reject(new Error("refresh failed"))
-        : Promise.resolve(),
+      shouldFail ? Promise.reject(new Error("refresh failed")) : Promise.resolve(),
     onError: () => {},
   });
 

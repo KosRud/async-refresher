@@ -1,9 +1,7 @@
 const settleProbeMs = 10;
 const attemptSettleDelayMs = 20;
 
-export async function settlesWithin(
-  promise: Promise<unknown>,
-): Promise<boolean> {
+export async function settlesWithin(promise: Promise<unknown>): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<boolean>((resolve) => {
     timer = setTimeout(() => resolve(false), settleProbeMs);

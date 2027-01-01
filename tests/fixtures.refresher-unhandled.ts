@@ -31,9 +31,7 @@ function serializeUnhandled(): unknown[] {
     if (!(reason instanceof SuppressedError)) return String(reason);
     const primary = reason.error === boom ? "boom" : String(reason.error);
     const suppressed =
-      reason.suppressed === refreshError
-        ? "refresh"
-        : String(reason.suppressed);
+      reason.suppressed === refreshError ? "refresh" : String(reason.suppressed);
     return `${primary}/${suppressed}`;
   });
 }

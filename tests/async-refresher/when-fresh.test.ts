@@ -90,9 +90,7 @@ test("AsyncRefresher: failed refresh stays stale, whenFresh() waiters keep waiti
   const refresher = new AsyncRefresher({
     onRefresh: () => {
       calls += 1;
-      return shouldFail
-        ? Promise.reject(new Error("refresh failed"))
-        : Promise.resolve();
+      return shouldFail ? Promise.reject(new Error("refresh failed")) : Promise.resolve();
     },
     onError: (err) => {
       errors.push(err);

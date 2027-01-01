@@ -56,8 +56,7 @@ test("AsyncRefresher: a successful attempt clears the retained error", async () 
   const refreshError = new Error("refresh failed");
   let shouldFail = true;
   const refresher = new AsyncRefresher({
-    onRefresh: () =>
-      shouldFail ? Promise.reject(refreshError) : Promise.resolve(),
+    onRefresh: () => (shouldFail ? Promise.reject(refreshError) : Promise.resolve()),
     onError: () => {},
   });
 

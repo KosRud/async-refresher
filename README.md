@@ -142,7 +142,7 @@ Type: `() => Promise<AsyncRefresherResult>`
 
 A promise that resolves when (any of these):
 - `isFresh` becomes (or already is) `true`
-- `onRefresh` callback throws — error is caught and returned as value
+- `onRefresh` callback throws — the error is caught and returned as value
 
 Will resolve immediately with the retained error if (all of these):
 - The last invocation of `onRefresh` callback threw.
@@ -151,7 +151,7 @@ Will resolve immediately with the retained error if (all of these):
 | Returned value (one of these) | Meaning |
 | --- | --- |
 | `{ ok: true }` | `isFresh` became (or already was) `true` |
-| `{ ok: false, error }` | `onRefresh` callback threw |
+| `{ ok: false, error }` | the last invocation of the `onRefresh` callback threw |
 
 ## Guarantees
 
