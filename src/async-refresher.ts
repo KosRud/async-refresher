@@ -1,6 +1,4 @@
-import type { AsyncRefresherResult } from "./async-refresher.types.ts";
-
-const FRESH: AsyncRefresherResult = Object.freeze<{ ok: true }>({ ok: true });
+import { AsyncRefresherResult } from "./async-refresher.types.ts";
 
 interface AsyncRefresherOptions {
   onRefresh: (abortSignal: AbortSignal) => Promise<void>;
@@ -12,13 +10,14 @@ export class AsyncRefresher {
   #onRefresh: (abortSignal: AbortSignal) => Promise<void>;
   /** Consumer's callback — can throw! */
   #onError: (err: unknown) => void;
-  #isStale = false;
+  #isFresh = true;
   /** Result of the last refresh attempt. */
-  refreshResult: AsyncRefresherResult = FRESH;
+  #refreshResult: AsyncRefresherResult = AsyncRefresherResult.OK;
   /** Whether the refresh loop is currently in flight. */
-  isLoopRunning = false;
+  #isLoopRunning = false;
+  #isOngoingRefreshStale = false;
   /** Abort signal source for the in-flight `onRefresh` callback. */
-  #controller: AbortController | null = null;
+  #abortController: AbortController | null = null;
   /** Waiters from {@link whenFresh}. */
   #freshWaiters: (() => void)[] = [];
   /** Waiters from {@link whenFreshOrError}. */
@@ -42,15 +41,16 @@ export class AsyncRefresher {
    * refresh.
    */
   markStale(): void {
-    this.#isStale = true;
-    this.#controller?.abort();
+    this.#isFresh = false;
+    this.#isOngoingRefreshStale = true;
+    this.#abortController?.abort();
   }
 
   /**
    * Initiates a refresh IFF the tracked entity was marked stale since the last refresh.
    */
   refreshIfStale(): void {
-    if (!this.#isStale) return;
+    if (this.#isFresh) return;
 
     void this.#runRefreshLoop();
   }
@@ -62,7 +62,7 @@ export class AsyncRefresher {
    * @returns `true` if not stale and no refresh in flight, otherwise `false`.
    * */
   get isFresh(): boolean {
-    return !this.#isStale && !this.isLoopRunning;
+    return this.#isFresh;
   }
 
   /**
@@ -91,8 +91,8 @@ export class AsyncRefresher {
    *   - `{ ok: false, error }` → the last invocation of the `onRefresh` callback threw
    */
   whenFreshOrError(): Promise<AsyncRefresherResult> {
-    if (this.isFresh) return Promise.resolve(FRESH);
-    if (!this.refreshResult.ok) return Promise.resolve(this.refreshResult);
+    if (this.isFresh) return Promise.resolve(AsyncRefresherResult.OK);
+    if (!this.#refreshResult.ok) return Promise.resolve(this.#refreshResult);
 
     return new Promise((resolve) => {
       this.#resultWaiters.push(resolve);
@@ -105,34 +105,45 @@ export class AsyncRefresher {
   async #runRefreshLoop(): Promise<void> {
     // Only one refresh loop can be live at any given time. An already running loop will
     // keep looping until `isFresh` becomes `true` anyway — no extra nudges needed.
-    if (this.isLoopRunning) return;
+    if (this.#isLoopRunning) return;
+    this.#isLoopRunning = true;
 
-    this.isLoopRunning = true;
-    this.refreshResult = FRESH; // clear the previous attempt's error
+    const result = await this.#refreshLoop();
 
-    while (this.#isStale) {
-      const result = await this.#oneRefreshAttempt();
-      if (result == "error") return;
-    }
+    this.#isLoopRunning = false;
+    this.#abortController = null;
 
-    this.#refreshSuccess();
+    // Invoke the refresh outcome AFTER setting `#isLoopRunning=false`
+    // The `onError` callback must see a settled refresh loop, so it can
+    // initiate a new refresh immediately from inside the callback.
+    if (result.ok) this.#refreshSuccess();
+    else this.#refreshError(result.error);
   }
 
-  async #oneRefreshAttempt(): Promise<"ok" | "error"> {
-    this.#isStale = false;
-    this.#controller = new AbortController();
-
-    try {
-      await this.#onRefresh(this.#controller.signal);
-    } catch (err) {
-      this.#refreshError(err);
-      return "error";
+  async #refreshLoop(): Promise<AsyncRefresherResult> {
+    while (!this.#isFresh) {
+      const result = await this.#oneRefreshAttempt();
+      if (!result.ok) return result;
     }
 
-    this.#controller = null;
-    this.refreshResult = FRESH;
+    return AsyncRefresherResult.OK;
+  }
 
-    return "ok";
+  async #oneRefreshAttempt(): Promise<AsyncRefresherResult> {
+    this.#isOngoingRefreshStale = false;
+    this.#abortController = new AbortController();
+    this.#refreshResult = AsyncRefresherResult.OK; // clear the previous attempt's error
+
+    try {
+      await this.#onRefresh(this.#abortController.signal);
+    } catch (err) {
+      return { ok: false, error: err };
+    }
+
+    // This attempt could be invalidated while in flight.
+    if (!this.#isOngoingRefreshStale) this.#isFresh = true;
+
+    return AsyncRefresherResult.OK;
   }
 
   // Notify waiters
@@ -154,34 +165,32 @@ export class AsyncRefresher {
   // ----------------------------------------------------------------------------
 
   #refreshSuccess() {
-    this.#controller = null;
-    this.isLoopRunning = false;
-    this.#isStale = false;
-
     if (this.isFresh) {
       this.#notifyFreshWaiters();
-      this.#notifyResultWaiters(FRESH);
+      this.#notifyResultWaiters(AsyncRefresherResult.OK);
     }
   }
 
   #refreshError(error: unknown) {
-    this.#controller = null;
-    this.isLoopRunning = false;
-    this.#isStale = true;
-
     const failure: AsyncRefresherResult = Object.freeze({
       ok: false,
       error: error,
     });
-    this.refreshResult = failure;
+    this.#refreshResult = failure;
 
     this.#notifyResultWaiters(failure);
-    this.#notifyError(error); // consumer's callback — if it throws, fail fast (don't catch)
+    this.#notifyError(error);
   }
 
   // Error handling
   // ----------------------------------------------------------------------------
 
+  /**
+   * `onError` is the consumer's callback. If it throws, don't suppress — fail fast.
+   * However, instead of simply letting the error escape into the consumer's code, we
+   * wrap it into a `SuppressedError` and attach the original error from `onRefresh`
+   * callback, which caused `onError` to be invoked in the first place.
+   */
   #notifyError(refreshError: unknown) {
     try {
       this.#onError(refreshError);
