@@ -8,13 +8,20 @@ interface AsyncRefresherOptions {
 }
 
 export class AsyncRefresher {
+  /** Consumer's callback — can throw! */
   #onRefresh: (abortSignal: AbortSignal) => Promise<void>;
+  /** Consumer's callback — can throw! */
   #onError: (err: unknown) => void;
   #isStale = false;
-  #result: AsyncRefresherResult = FRESH;
-  #inFlight = false;
+  /** Result of the last refresh attempt. */
+  refreshResult: AsyncRefresherResult = FRESH;
+  /** Whether the refresh loop is currently in flight. */
+  isLoopRunning = false;
+  /** Abort signal source for the in-flight `onRefresh` callback. */
   #controller: AbortController | null = null;
+  /** Waiters from {@link whenFresh}. */
   #freshWaiters: (() => void)[] = [];
+  /** Waiters from {@link whenFreshOrError}. */
   #resultWaiters: ((result: AsyncRefresherResult) => void)[] = [];
 
   constructor(options: AsyncRefresherOptions) {
@@ -22,7 +29,7 @@ export class AsyncRefresher {
     this.#onError = options.onError;
   }
 
-  // Triggering
+  // Triggering a refresh
   // ----------------------------------------------------------------------------
   /** Exactly {@link markStale} + {@link refreshIfStale}. */
   refresh(): void {
@@ -44,17 +51,18 @@ export class AsyncRefresher {
    */
   refreshIfStale(): void {
     if (!this.#isStale) return;
-    void this.#startRefresh();
+
+    void this.#runRefreshLoop();
   }
 
-  // Waiting
+  // Waiting for freshness
   // ----------------------------------------------------------------------------
   /**
    * Synchronous getter — "is it fresh *right now*".
    * @returns `true` if not stale and no refresh in flight, otherwise `false`.
    * */
   get isFresh(): boolean {
-    return !this.#isStale && !this.#inFlight;
+    return !this.#isStale && !this.isLoopRunning;
   }
 
   /**
@@ -84,7 +92,7 @@ export class AsyncRefresher {
    */
   whenFreshOrError(): Promise<AsyncRefresherResult> {
     if (this.isFresh) return Promise.resolve(FRESH);
-    if (!this.#result.ok) return Promise.resolve(this.#result);
+    if (!this.refreshResult.ok) return Promise.resolve(this.refreshResult);
 
     return new Promise((resolve) => {
       this.#resultWaiters.push(resolve);
@@ -93,51 +101,42 @@ export class AsyncRefresher {
 
   // Refresh loop
   // ----------------------------------------------------------------------------
-  async #startRefresh() {
-    // An  already-running refresh will loop until `isFresh` becomes `true` anyway, no
-    // extra nudge needed.
-    if (this.#inFlight) return;
 
-    this.#inFlight = true;
-    this.#result = FRESH; // clear the previous attempt's error
+  async #runRefreshLoop(): Promise<void> {
+    // Only one refresh loop can be live at any given time. An already running loop will
+    // keep looping until `isFresh` becomes `true` anyway — no extra nudges needed.
+    if (this.isLoopRunning) return;
+
+    this.isLoopRunning = true;
+    this.refreshResult = FRESH; // clear the previous attempt's error
 
     while (this.#isStale) {
-      this.#isStale = false;
-      this.#controller = new AbortController();
-      try {
-        await this.#onRefresh(this.#controller.signal);
-      } catch (err) {
-        this.#failAttempt(err);
-        return;
-      }
-      this.#controller = null;
-      this.#result = FRESH;
+      const result = await this.#oneRefreshAttempt();
+      if (result == "error") return;
     }
 
-    this.declareRefreshSettled();
+    this.#refreshSuccess();
   }
 
-  #failAttempt(err: unknown) {
+  async #oneRefreshAttempt(): Promise<"ok" | "error"> {
+    this.#isStale = false;
+    this.#controller = new AbortController();
+
+    try {
+      await this.#onRefresh(this.#controller.signal);
+    } catch (err) {
+      this.#refreshError(err);
+      return "error";
+    }
+
     this.#controller = null;
-    this.#isStale = true;
-    const failure: AsyncRefresherResult = Object.freeze({
-      ok: false,
-      error: err,
-    });
-    this.#result = failure;
-    this.#notifyResultWaiters(failure);
-    this.declareRefreshSettled();
-    this.#notifyError(err); // consumer's callback = can throw
+    this.refreshResult = FRESH;
+
+    return "ok";
   }
 
-  declareRefreshSettled() {
-    this.#inFlight = false;
-
-    if (!this.isFresh) return;
-
-    this.#notifyFreshWaiters();
-    this.#notifyResultWaiters(FRESH);
-  }
+  // Notify waiters
+  // ----------------------------------------------------------------------------
 
   #notifyFreshWaiters() {
     const freshWaiters = this.#freshWaiters;
@@ -150,6 +149,38 @@ export class AsyncRefresher {
     this.#resultWaiters = [];
     for (const waiter of resultWaiters) waiter(result);
   }
+
+  // Settle a refresh
+  // ----------------------------------------------------------------------------
+
+  #refreshSuccess() {
+    this.#controller = null;
+    this.isLoopRunning = false;
+    this.#isStale = false;
+
+    if (this.isFresh) {
+      this.#notifyFreshWaiters();
+      this.#notifyResultWaiters(FRESH);
+    }
+  }
+
+  #refreshError(error: unknown) {
+    this.#controller = null;
+    this.isLoopRunning = false;
+    this.#isStale = true;
+
+    const failure: AsyncRefresherResult = Object.freeze({
+      ok: false,
+      error: error,
+    });
+    this.refreshResult = failure;
+
+    this.#notifyResultWaiters(failure);
+    this.#notifyError(error); // consumer's callback — if it throws, fail fast (don't catch)
+  }
+
+  // Error handling
+  // ----------------------------------------------------------------------------
 
   #notifyError(refreshError: unknown) {
     try {
