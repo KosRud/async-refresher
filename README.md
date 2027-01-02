@@ -48,17 +48,19 @@ A launcher must re-compile the app if its source code changes:
 ```ts
 import { AsyncRefresher } from "@kosrud/async-refresher";
 
+const refreshHandler = async (signal: AbortSignal) => {
+  try {
+    await app.build(signal);
+  } catch (err) {
+    // a routine abort should NOT throw from onRefresh()
+    if (signal.aborted) return;
+    throw err;
+  }
+};
+
 const refresher = new AsyncRefresher({
-  onRefresh: async (abortSignal) => {
-    try {
-      await app.build({ signal: abortSignal });
-    } catch (err) {
-      // a routine abort should not throw from onRefresh()
-      if (abortSignal.aborted) return;
-      throw err;
-    }
-  },
-  onError: (err) => log.error(err),
+  onRefresh: refreshHandler,
+  onError: (err) => console.error(err),
 });
 
 launcher.onSourceChange = () => refresher.markStale();
@@ -67,7 +69,7 @@ launcher.onLaunchRequest = async () => {
   refresher.refreshIfStale();
   const result = await refresher.whenFreshOrError();
   if (!result.ok) throw result.error;
-  app.run(request);
+  app.run();
 };
 ```
 
