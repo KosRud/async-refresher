@@ -1,4 +1,5 @@
 import { AsyncRefresherResult } from "./async-refresher.types.ts";
+import { isMarkedUncatchable } from "./async-refresher.uncatchable-error.ts";
 
 interface AsyncRefresherOptions {
   onRefresh: (abortSignal: AbortSignal) => Promise<void>;
@@ -121,6 +122,8 @@ export class AsyncRefresher {
   }
 
   async #refreshLoop(): Promise<AsyncRefresherResult> {
+    // Endless looping on repeated invalidation is by design; only a thrown
+    // `onRefresh` ends the loop early.
     while (!this.#isFresh) {
       const result = await this.#oneRefreshAttempt();
       if (!result.ok) return result;
@@ -137,6 +140,7 @@ export class AsyncRefresher {
     try {
       await this.#onRefresh(this.#abortController.signal);
     } catch (err) {
+      if (isMarkedUncatchable(err)) throw err;
       return { ok: false, error: err };
     }
 
