@@ -1,12 +1,12 @@
-import { expect, test } from "bun:test";
-import { AsyncRefresher } from "../../src/async-refresher.ts";
+import { expect } from "bun:test";
+import { createTestRefresher, test } from "../async-refresher.test-helpers.ts";
 
 test("AsyncRefresher: each invocation gets a fresh AbortSignal and markStale() aborts it synchronously", async () => {
   const gate = Promise.withResolvers<void>();
   const signals: AbortSignal[] = [];
   const observedAtAbort: boolean[] = [];
   let calls = 0;
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: (signal) => {
       calls += 1;
       signals.push(signal);
@@ -40,7 +40,7 @@ test("AsyncRefresher: refresh() while an attempt is in flight aborts its signal 
   const gate = Promise.withResolvers<void>();
   const signals: AbortSignal[] = [];
   let calls = 0;
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: (signal) => {
       calls += 1;
       signals.push(signal);
@@ -64,7 +64,7 @@ test("AsyncRefresher: refresh() while an attempt is in flight aborts its signal 
 
 test("AsyncRefresher: markStale() after an attempt settled does not abort its signal", async () => {
   const signals: AbortSignal[] = [];
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: (signal) => {
       signals.push(signal);
       return Promise.resolve();
@@ -84,7 +84,7 @@ test("AsyncRefresher: a callback that bails gracefully on abort reruns without o
   const signals: AbortSignal[] = [];
   const errors: unknown[] = [];
   let calls = 0;
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: (signal) => {
       calls += 1;
       signals.push(signal);
@@ -119,7 +119,7 @@ test("AsyncRefresher: a callback that ignores the signal still reruns after mark
   const gate = Promise.withResolvers<void>();
   const signals: AbortSignal[] = [];
   let calls = 0;
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: (signal) => {
       calls += 1;
       signals.push(signal);
@@ -145,7 +145,7 @@ test("AsyncRefresher: repeated markStale() during one attempt aborts once and re
   const gate = Promise.withResolvers<void>();
   let aborts = 0;
   let calls = 0;
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: (signal) => {
       calls += 1;
       if (calls > 1) return Promise.resolve();

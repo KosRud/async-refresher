@@ -1,6 +1,7 @@
-import { expect, test } from "bun:test";
-import { AsyncRefresher } from "../../src/async-refresher.ts";
+import { expect } from "bun:test";
 import {
+  createTestRefresher,
+  test,
   settlesWithin,
   waitForAttemptToSettle,
 } from "../async-refresher.test-helpers.ts";
@@ -8,7 +9,7 @@ import {
 test("AsyncRefresher: whenFreshOrError() settles immediately with the retained error and starts no new attempt", async () => {
   const refreshError = new Error("refresh failed");
   let calls = 0;
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: () => {
       calls += 1;
       return Promise.reject(refreshError);
@@ -31,7 +32,7 @@ test("AsyncRefresher: whenFreshOrError() settles immediately with the retained e
 test("AsyncRefresher: a null-ish refresh error is retained and fast-settles", async () => {
   for (const nullish of [undefined, null] as const) {
     let calls = 0;
-    const refresher = new AsyncRefresher({
+    const refresher = createTestRefresher({
       onRefresh: () => {
         calls += 1;
         return Promise.reject(nullish);
@@ -55,7 +56,7 @@ test("AsyncRefresher: a null-ish refresh error is retained and fast-settles", as
 test("AsyncRefresher: a successful attempt clears the retained error", async () => {
   const refreshError = new Error("refresh failed");
   let shouldFail = true;
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: () => (shouldFail ? Promise.reject(refreshError) : Promise.resolve()),
     onError: () => {},
   });
@@ -86,7 +87,7 @@ test("AsyncRefresher: a retry in flight beats the retained error", async () => {
   const refreshError = new Error("refresh failed");
   const retryGate = Promise.withResolvers<void>();
   let calls = 0;
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: () => {
       calls += 1;
       return calls == 1 ? Promise.reject(refreshError) : retryGate.promise;
@@ -113,7 +114,7 @@ test("AsyncRefresher: a failing retry settles with the retry's error, not the re
   const firstError = new Error("first failure");
   const secondError = new Error("second failure");
   let calls = 0;
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: () => {
       calls += 1;
       return Promise.reject(calls == 1 ? firstError : secondError);

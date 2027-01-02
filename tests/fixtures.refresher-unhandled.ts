@@ -6,8 +6,10 @@
  * in the plain Bun runtime and report through
  * `process.on("unhandledRejection")`.
  */
-import { AsyncRefresher } from "../src/async-refresher.ts";
-import { waitForAttemptToSettle } from "./async-refresher.test-helpers.ts";
+import {
+  createTestRefresher,
+  waitForAttemptToSettle,
+} from "./async-refresher.test-helpers.ts";
 import { FixtureMode } from "./fixtures.modes.ts";
 import type {
   AbortedOnErrorResult,
@@ -42,7 +44,7 @@ async function runThrowingOnErrorScenario(
   refresh: () => Promise<void>,
 ): Promise<TwoPassResult> {
   let calls = 0;
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: () => {
       calls += 1;
       return refresh();
@@ -70,7 +72,7 @@ async function runThrowingOnErrorScenario(
 }
 
 async function runWaiterErrorScenario(): Promise<WaiterErrorResult> {
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: () => Promise.reject(refreshError),
     onError: () => {
       throw boom;
@@ -92,7 +94,7 @@ async function runWaiterErrorScenario(): Promise<WaiterErrorResult> {
 async function runAbortedOnErrorScenario(): Promise<AbortedOnErrorResult> {
   const gate = Promise.withResolvers<void>();
   let calls = 0;
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: () => {
       calls += 1;
       if (calls > 1) return Promise.resolve();

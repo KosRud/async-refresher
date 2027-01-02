@@ -1,16 +1,17 @@
-import { expect, test } from "bun:test";
-import { AsyncRefresher } from "../../src/async-refresher.ts";
-import { waitForAttemptToSettle } from "../async-refresher.test-helpers.ts";
+import { expect } from "bun:test";
+import {
+  createTestRefresher,
+  test,
+  waitForAttemptToSettle,
+} from "../async-refresher.test-helpers.ts";
 
 test("AsyncRefresher: refreshIfStale() retries after a failed refresh — failure does not latch fresh", async () => {
   let calls = 0;
   let shouldFail = true;
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: () => {
       calls += 1;
-      return shouldFail
-        ? Promise.reject(new Error("refresh failed"))
-        : Promise.resolve();
+      return shouldFail ? Promise.reject(new Error("refresh failed")) : Promise.resolve();
     },
     onError: () => {},
   });
@@ -31,7 +32,7 @@ test("AsyncRefresher: refreshIfStale() retries after a failed refresh — failur
 
 test("AsyncRefresher: refreshIfStale() is a no-op while fresh", async () => {
   let calls = 0;
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: () => {
       calls += 1;
       return Promise.resolve();

@@ -1,9 +1,12 @@
-import { expect, test } from "bun:test";
-import { AsyncRefresher } from "../../src/async-refresher.ts";
-import { settlesWithin } from "../async-refresher.test-helpers.ts";
+import { expect } from "bun:test";
+import {
+  createTestRefresher,
+  settlesWithin,
+  test,
+} from "../async-refresher.test-helpers.ts";
 
 test("AsyncRefresher: whenFresh() resolves immediately when fresh", async () => {
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: () => Promise.resolve(),
     onError: () => {},
   });
@@ -14,7 +17,7 @@ test("AsyncRefresher: whenFresh() resolves immediately when fresh", async () => 
 test("AsyncRefresher: whenFresh() resolves on the fresh transition", async () => {
   const gate = Promise.withResolvers<void>();
   const errors: unknown[] = [];
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: () => gate.promise,
     onError: (err) => {
       errors.push(err);
@@ -38,7 +41,7 @@ test("AsyncRefresher: whenFresh() does not resolve while a re-marked run is pend
   const firstGate = Promise.withResolvers<void>();
   const secondGate = Promise.withResolvers<void>();
   let calls = 0;
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: () => {
       calls += 1;
       return calls == 1 ? firstGate.promise : secondGate.promise;
@@ -62,7 +65,7 @@ test("AsyncRefresher: whenFresh() does not resolve while a re-marked run is pend
 
 test("AsyncRefresher: deferred whenFresh() stays pending until a trigger runs the work", async () => {
   let calls = 0;
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: () => {
       calls += 1;
       return Promise.resolve();
@@ -87,7 +90,7 @@ test("AsyncRefresher: failed refresh stays stale, whenFresh() waiters keep waiti
   const errors: unknown[] = [];
   let calls = 0;
   let shouldFail = true;
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: () => {
       calls += 1;
       return shouldFail ? Promise.reject(new Error("refresh failed")) : Promise.resolve();

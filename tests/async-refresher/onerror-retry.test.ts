@@ -1,11 +1,11 @@
-import { expect, test } from "bun:test";
-import { AsyncRefresher } from "../../src/async-refresher.ts";
+import { expect } from "bun:test";
+import { createTestRefresher, test } from "../async-refresher.test-helpers.ts";
 
 test("AsyncRefresher: a retry triggered from onError runs", async () => {
   for (const trigger of ["refreshIfStale", "refresh"] as const) {
     let calls = 0;
     let shouldFail = true;
-    const refresher = new AsyncRefresher({
+    const refresher = createTestRefresher({
       onRefresh: () => {
         calls += 1;
         return shouldFail
@@ -28,7 +28,7 @@ test("AsyncRefresher: a retry triggered from onError runs", async () => {
 
 test("AsyncRefresher: sync-throwing refresh retried from onError does not wedge", async () => {
   let calls = 0;
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: () => {
       calls += 1;
       if (calls == 1) throw new Error("refresh failed");
@@ -49,7 +49,7 @@ test("AsyncRefresher: sync-throwing refresh retried from onError does not wedge"
 test("AsyncRefresher: a retry from onError does not rob in-flight whenFreshOrError() waiters", async () => {
   const firstError = new Error("first failure");
   let calls = 0;
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: () => {
       calls += 1;
       return calls == 1 ? Promise.reject(firstError) : Promise.resolve();

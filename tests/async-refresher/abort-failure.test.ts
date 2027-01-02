@@ -1,6 +1,7 @@
-import { expect, test } from "bun:test";
-import { AsyncRefresher } from "../../src/async-refresher.ts";
+import { expect } from "bun:test";
 import {
+  createTestRefresher,
+  test,
   settlesWithin,
   waitForAttemptToSettle,
 } from "../async-refresher.test-helpers.ts";
@@ -11,7 +12,7 @@ test("AsyncRefresher: a rejection after abort latches the error and stops the lo
   const signals: AbortSignal[] = [];
   const errors: unknown[] = [];
   let calls = 0;
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: (signal) => {
       calls += 1;
       signals.push(signal);
@@ -57,7 +58,7 @@ test("AsyncRefresher: a synchronous throw after abort latches the error and stop
   const refreshError = new Error("refresh failed");
   const errors: unknown[] = [];
   let calls = 0;
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: (signal) => {
       calls += 1;
       if (calls > 1) return Promise.resolve();
@@ -98,7 +99,7 @@ test("AsyncRefresher: onError retry after an aborted abnormal throw starts a fre
     let inFlight = 0;
     let maxInFlight = 0;
     let calls = 0;
-    const refresher = new AsyncRefresher({
+    const refresher = createTestRefresher({
       onRefresh: (signal) => {
         calls += 1;
         signals.push(signal);
@@ -154,7 +155,7 @@ test("AsyncRefresher: an aborted abnormal failure stays latched until a later ma
     const signals: AbortSignal[] = [];
     const errors: unknown[] = [];
     let calls = 0;
-    const refresher = new AsyncRefresher({
+    const refresher = createTestRefresher({
       onRefresh: (signal) => {
         calls += 1;
         signals.push(signal);
@@ -200,7 +201,7 @@ test("AsyncRefresher: an AbortError thrown while the signal is not aborted is an
   const abortError = new DOMException("refresh aborted", "AbortError");
   const signals: AbortSignal[] = [];
   const errors: unknown[] = [];
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: (signal) => {
       signals.push(signal);
       return Promise.reject(abortError);

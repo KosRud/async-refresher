@@ -1,13 +1,14 @@
-import { expect, test } from "bun:test";
-import { AsyncRefresher } from "../../src/async-refresher.ts";
+import { expect } from "bun:test";
 import type { AsyncRefresherResult } from "../../src/async-refresher.types.ts";
 import {
+  createTestRefresher,
+  test,
   settlesWithin,
   waitForAttemptToSettle,
 } from "../async-refresher.test-helpers.ts";
 
 test("AsyncRefresher: whenFreshOrError() resolves immediately when fresh", async () => {
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: () => Promise.resolve(),
     onError: () => {},
   });
@@ -18,7 +19,7 @@ test("AsyncRefresher: whenFreshOrError() resolves immediately when fresh", async
 
 test("AsyncRefresher: whenFreshOrError() resolves when an in-flight attempt succeeds", async () => {
   const gate = Promise.withResolvers<void>();
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: () => gate.promise,
     onError: () => {},
   });
@@ -36,7 +37,7 @@ test("AsyncRefresher: whenFreshOrError() resolves when an in-flight attempt succ
 
 test("AsyncRefresher: whenFreshOrError() settles with the failed attempt's error", async () => {
   const refreshError = new Error("refresh failed");
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: () => Promise.reject(refreshError),
     onError: () => {},
   });
@@ -52,7 +53,7 @@ test("AsyncRefresher: whenFreshOrError() settles with the failed attempt's error
 
 test("AsyncRefresher: deferred whenFreshOrError() stays pending until a trigger runs the work", async () => {
   let calls = 0;
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: () => {
       calls += 1;
       return Promise.resolve();
@@ -75,7 +76,7 @@ test("AsyncRefresher: deferred whenFreshOrError() stays pending until a trigger 
 
 test("AsyncRefresher: a failed attempt does not poison later whenFreshOrError() waiters", async () => {
   let shouldFail = true;
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: () =>
       shouldFail ? Promise.reject(new Error("refresh failed")) : Promise.resolve(),
     onError: () => {},
@@ -95,7 +96,7 @@ test("AsyncRefresher: a failed attempt does not poison later whenFreshOrError() 
 test("AsyncRefresher: whenFreshOrError() called from onError settles with the refresh error", async () => {
   const refreshError = new Error("refresh failed");
   let observed: AsyncRefresherResult | undefined;
-  const refresher = new AsyncRefresher({
+  const refresher = createTestRefresher({
     onRefresh: () => Promise.reject(refreshError),
     onError: () => {
       void refresher.whenFreshOrError().then((result) => {

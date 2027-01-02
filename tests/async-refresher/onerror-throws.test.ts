@@ -1,7 +1,8 @@
 import { fileURLToPath } from "node:url";
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import { FixtureMode } from "../fixtures.modes.ts";
 import type { AbortedOnErrorResult, TwoPassResult, WaiterErrorResult } from "../types.ts";
+import { test } from "../async-refresher.test-helpers.ts";
 
 const fixtureTimeoutMs = 10_000;
 const suppressedFailureLabel = "boom/refresh";
